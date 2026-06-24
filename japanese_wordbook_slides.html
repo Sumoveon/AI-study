@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>히라가나 생활 단어장</title>
+  <style>
+    :root { --ink: #29232a; --accent: #e4556d; --paper: #fffaf4; --soft: #f7e6df; }
+    * { box-sizing: border-box; }
+    body { margin: 0; overflow: hidden; color: var(--ink); background: var(--paper); font-family: "Pretendard", "Malgun Gothic", sans-serif; }
+    main { height: 100vh; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-behavior: smooth; }
+    .slide { min-width: 100vw; height: 100vh; padding: 28px; display: grid; place-items: center; scroll-snap-align: start; }
+    .card { width: min(760px, 100%); min-height: 440px; padding: clamp(32px, 8vw, 74px); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; background: #fff; border: 1px solid #f0d4cc; border-radius: 30px; box-shadow: 0 18px 45px rgba(104, 50, 55, .12); cursor: pointer; user-select: none; }
+    .title-card { background: linear-gradient(145deg, #fff 0%, #fde6df 100%); cursor: default; }
+    .category { margin: 0 0 26px; color: var(--accent); font-size: 14px; font-weight: 700; letter-spacing: .12em; }
+    .word { margin: 0; font-size: clamp(44px, 10vw, 84px); font-weight: 800; line-height: 1.25; letter-spacing: .04em; }
+    .meaning { margin: 20px 0 0; font-size: clamp(22px, 4vw, 34px); font-weight: 600; }
+    .pronunciation { min-height: 22px; margin: 32px 0 0; color: #766d72; font-size: 12px; opacity: 0; transform: translateY(-4px); transition: .2s ease; }
+    .card.show-pronunciation .pronunciation { opacity: 1; transform: translateY(0); }
+    .hint { position: absolute; bottom: 28px; color: #8a7b80; font-size: 13px; }
+    .counter { position: fixed; right: 20px; top: 18px; z-index: 2; padding: 8px 12px; border-radius: 999px; color: #7b5960; background: rgba(255,255,255,.8); font-size: 13px; backdrop-filter: blur(8px); }
+    .mode-switch { position: fixed; left: 20px; top: 18px; z-index: 2; display: flex; gap: 7px; padding: 5px; border-radius: 999px; background: rgba(255,255,255,.8); backdrop-filter: blur(8px); }
+    .mode-button { padding: 8px 12px; border: 0; border-radius: 999px; color: #765b62; background: transparent; font: inherit; font-size: 13px; cursor: pointer; }
+    .mode-button.active { color: #fff; background: var(--accent); font-weight: 700; }
+    .title { margin: 0; font-size: clamp(42px, 9vw, 76px); line-height: 1.1; }
+    .subtitle { margin: 20px 0 0; font-size: clamp(16px, 3vw, 22px); color: #69585d; }
+    .start { margin-top: 38px; color: var(--accent); font-weight: 700; }
+    @media (max-width: 480px) { .slide { padding: 16px; } .card { min-height: 400px; border-radius: 22px; } }
+  </style>
+</head>
+<body>
+  <div class="counter" id="counter">1 / 1</div>
+  <nav class="mode-switch" aria-label="단어 순서 선택">
+    <button class="mode-button active" type="button" data-mode="category">주제 순서</button>
+    <button class="mode-button" type="button" data-mode="random">랜덤</button>
+  </nav>
+  <main id="slides"></main>
+
+  <script>
+    const words = [
+      ['인사와 기본 표현', 'おはよう', '좋은 아침 / 안녕', '오하요오'],
+      ['인사와 기본 표현', 'こんにちは', '안녕하세요', '곤니치와'],
+      ['인사와 기본 표현', 'こんばんは', '안녕하세요 (저녁)', '곤방와'],
+      ['인사와 기본 표현', 'おやすみ', '잘 자', '오야스미'],
+      ['인사와 기본 표현', 'ありがとう', '고마워요', '아리가토오'],
+      ['인사와 기본 표현', 'すみません', '실례합니다 / 죄송합니다', '스미마셍'],
+      ['인사와 기본 표현', 'ごめんなさい', '미안합니다', '고멘나사이'],
+      ['인사와 기본 표현', 'はい', '네', '하이'],
+      ['인사와 기본 표현', 'いいえ', '아니요', '이이에'],
+      ['인사와 기본 표현', 'おねがいします', '부탁합니다', '오네가이시마스'],
+      ['인사와 기본 표현', 'だいじょうぶ', '괜찮아요', '다이조오부'],
+      ['인사와 기본 표현', 'どうぞ', '주세요 / 먼저 하세요', '도오조'],
+      ['사람과 관계', 'わたし', '나, 저', '와타시'],
+      ['사람과 관계', 'あなた', '당신, 너', '아나타'],
+      ['사람과 관계', 'ともだち', '친구', '토모다치'],
+      ['사람과 관계', 'かぞく', '가족', '카조쿠'],
+      ['사람과 관계', 'おかあさん', '어머니', '오카아상'],
+      ['사람과 관계', 'おとうさん', '아버지', '오토오상'],
+      ['사람과 관계', 'おにいさん', '형, 오빠', '오니이상'],
+      ['사람과 관계', 'おねえさん', '누나, 언니', '오네에상'],
+      ['사람과 관계', 'こども', '아이', '코도모'],
+      ['사람과 관계', 'せんせい', '선생님', '센세에'],
+      ['시간과 날짜', 'きょう', '오늘', '쿄오'],
+      ['시간과 날짜', 'あした', '내일', '아시타'],
+      ['시간과 날짜', 'きのう', '어제', '키노오'],
+      ['시간과 날짜', 'いま', '지금', '이마'],
+      ['시간과 날짜', 'あさ', '아침', '아사'],
+      ['시간과 날짜', 'ひる', '낮, 점심', '히루'],
+      ['시간과 날짜', 'よる', '밤', '요루'],
+      ['시간과 날짜', 'まいにち', '매일', '마이니치'],
+      ['시간과 날짜', 'じかん', '시간', '지칸'],
+      ['시간과 날짜', 'いちにち', '하루', '이치니치'],
+      ['장소와 이동', 'いえ', '집', '이에'],
+      ['장소와 이동', 'がっこう', '학교', '각코오'],
+      ['장소와 이동', 'えき', '역', '에키'],
+      ['장소와 이동', 'みせ', '가게', '미세'],
+      ['장소와 이동', 'みち', '길', '미치'],
+      ['장소와 이동', 'へや', '방', '헤야'],
+      ['장소와 이동', 'でんしゃ', '전철', '덴샤'],
+      ['장소와 이동', 'くるま', '자동차', '쿠루마'],
+      ['장소와 이동', 'あるく', '걷다', '아루쿠'],
+      ['장소와 이동', 'いく', '가다', '이쿠'],
+      ['장소와 이동', 'くる', '오다', '쿠루'],
+      ['장소와 이동', 'かえる', '돌아가다', '카에루'],
+      ['음식과 쇼핑', 'みず', '물', '미즈'],
+      ['음식과 쇼핑', 'おちゃ', '차', '오차'],
+      ['음식과 쇼핑', 'ごはん', '밥, 식사', '고한'],
+      ['음식과 쇼핑', 'ぱん', '빵', '팡'],
+      ['음식과 쇼핑', 'たまご', '달걀', '타마고'],
+      ['음식과 쇼핑', 'やさい', '채소', '야사이'],
+      ['음식과 쇼핑', 'くだもの', '과일', '쿠다모노'],
+      ['음식과 쇼핑', 'おいしい', '맛있다', '오이시이'],
+      ['음식과 쇼핑', 'たべる', '먹다', '타베루'],
+      ['음식과 쇼핑', 'のむ', '마시다', '노무'],
+      ['음식과 쇼핑', 'かう', '사다', '카우'],
+      ['음식과 쇼핑', 'いくら', '얼마', '이쿠라'],
+      ['자주 쓰는 동사', 'みる', '보다', '미루'],
+      ['자주 쓰는 동사', 'きく', '듣다, 묻다', '키쿠'],
+      ['자주 쓰는 동사', 'はなす', '말하다', '하나스'],
+      ['자주 쓰는 동사', 'よむ', '읽다', '요무'],
+      ['자주 쓰는 동사', 'かく', '쓰다', '카쿠'],
+      ['자주 쓰는 동사', 'する', '하다', '스루'],
+      ['자주 쓰는 동사', 'ねる', '자다', '네루'],
+      ['자주 쓰는 동사', 'おきる', '일어나다', '오키루'],
+      ['자주 쓰는 동사', 'まつ', '기다리다', '마츠'],
+      ['자주 쓰는 동사', 'わかる', '알다, 이해하다', '와카루'],
+      ['자주 쓰는 동사', 'しらない', '모르다', '시라나이'],
+      ['자주 쓰는 동사', 'すき', '좋아하다', '스키'],
+      ['기분과 상태', 'うれしい', '기쁘다', '우레시이'],
+      ['기분과 상태', 'たのしい', '즐겁다', '타노시이'],
+      ['기분과 상태', 'かなしい', '슬프다', '카나시이'],
+      ['기분과 상태', 'いそがしい', '바쁘다', '이소가시이'],
+      ['기분과 상태', 'つかれた', '피곤하다', '츠카레타'],
+      ['기분과 상태', 'げんき', '건강하다, 기운이 있다', '겐키'],
+      ['기분과 상태', 'あつい', '덥다', '아츠이'],
+      ['기분과 상태', 'さむい', '춥다', '사무이'],
+      ['기분과 상태', 'おおきい', '크다', '오오키이'],
+      ['기분과 상태', 'ちいさい', '작다', '치이사이'],
+      ['기분과 상태', 'いい', '좋다', '이이'],
+      ['기분과 상태', 'わるい', '나쁘다', '와루이'],
+      ['바로 쓰는 표현', 'これをおねがいします', '이것을 부탁합니다', '코레오 오네가이시마스'],
+      ['바로 쓰는 표현', 'いくらですか', '얼마인가요?', '이쿠라 데스카'],
+      ['바로 쓰는 표현', 'みずをください', '물을 주세요', '미즈오 쿠다사이'],
+      ['바로 쓰는 표현', 'わかりません', '모르겠습니다', '와카리마셍'],
+      ['바로 쓰는 표현', 'もういちどおねがいします', '한 번 더 부탁합니다', '모오 이치도 오네가이시마스']
+    ];
+
+    const slides = document.querySelector('#slides');
+    const counter = document.querySelector('#counter');
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.find(entry => entry.isIntersecting);
+      if (visible) counter.textContent = `${[...slides.children].indexOf(visible.target) + 1} / ${slides.children.length}`;
+    }, { threshold: .6 });
+
+    function shuffledWords() {
+      const shuffled = [...words];
+      for (let index = shuffled.length - 1; index > 0; index--) {
+        const randomIndex = Math.floor(Math.random() * (index + 1));
+        [shuffled[index], shuffled[randomIndex]] = [shuffled[randomIndex], shuffled[index]];
+      }
+      return shuffled;
+    }
+
+    function render(mode) {
+      observer.disconnect();
+      slides.replaceChildren();
+      slides.scrollLeft = 0;
+      const intro = document.createElement('section');
+      intro.className = 'slide';
+      intro.innerHTML = `<article class="card title-card"><p class="category">JAPANESE WORD BOOK</p><h1 class="title">히라가나<br>생활 단어장</h1><p class="subtitle">한 장씩 넘기며 익혀 보세요.</p><p class="start">오른쪽으로 넘겨 시작하기 →</p></article>`;
+      slides.append(intro);
+
+      const orderedWords = mode === 'random' ? shuffledWords() : words;
+      orderedWords.forEach(([category, word, meaning, pronunciation]) => {
+        const slide = document.createElement('section');
+        slide.className = 'slide';
+        slide.innerHTML = `<article class="card" tabindex="0" role="button" aria-label="발음 보기"><p class="category">${category}</p><h2 class="word">${word}</h2><p class="meaning">${meaning}</p><p class="pronunciation">${pronunciation}</p></article><span class="hint">카드를 클릭하면 발음이 보여요 · 좌우로 넘기기 ← →</span>`;
+        const card = slide.querySelector('.card');
+        card.addEventListener('click', () => card.classList.toggle('show-pronunciation'));
+        card.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); card.click(); } });
+        slides.append(slide);
+      });
+      [...slides.children].forEach(slide => observer.observe(slide));
+      counter.textContent = `1 / ${slides.children.length}`;
+    }
+
+    document.querySelectorAll('.mode-button').forEach(button => {
+      button.addEventListener('click', () => {
+        document.querySelectorAll('.mode-button').forEach(item => item.classList.toggle('active', item === button));
+        render(button.dataset.mode);
+      });
+    });
+
+    render('category');
+
+    function moveSlide(direction) {
+      const current = Math.round(slides.scrollLeft / slides.clientWidth);
+      const next = Math.max(0, Math.min(slides.children.length - 1, current + direction));
+      slides.children[next].scrollIntoView({ behavior: 'smooth', inline: 'start' });
+    }
+
+    window.addEventListener('keydown', event => {
+      if (event.key === 'ArrowRight') { event.preventDefault(); moveSlide(1); }
+      if (event.key === 'ArrowLeft') { event.preventDefault(); moveSlide(-1); }
+    });
+
+    slides.addEventListener('wheel', event => {
+      if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+        event.preventDefault();
+        slides.scrollLeft += event.deltaY;
+      }
+    }, { passive: false });
+  </script>
+</body>
+</html>
